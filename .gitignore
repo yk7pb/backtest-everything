@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# Data: bring your own; never commit market data
+options-backtesting/data/*
+!options-backtesting/data/.gitkeep
+*.csv
+*.parquet
+*.db
+
+# Secrets and local config
+.env
+*.env
+config.env
+client_secret*.json
+token*.json
+credentials*.json
+
+# Output
+results/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

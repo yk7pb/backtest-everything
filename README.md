@@ -55,3 +55,7 @@ I've backtested 60+ options strategies and 150+ stock strategies on the channel.
 Data doesn't lie.
 
 **Channel:** [youtube.com/@BacktestEverything](https://www.youtube.com/@BacktestEverything)
+
+## License
+
+MIT. See [LICENSE](LICENSE). Educational code, not financial advice: backtest results don't guarantee future returns.
