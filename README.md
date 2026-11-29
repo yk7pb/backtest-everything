@@ -11,8 +11,9 @@ Backtest iron condors, credit spreads, and any multi-leg options strategy in Pyt
 
 ```
 options-backtesting/
-├── options_backtest.py    # Iron condor + credit spread backtest
-├── requirements.txt       # pandas, numpy
+├── options_backtest.py         # Iron condor + credit spread backtest
+├── test_options_backtest.py    # Tests on a synthetic chain
+├── requirements.txt            # pandas, numpy
 └── data/
     └── (add your options CSV here)
 ```
@@ -24,9 +25,15 @@ pip install -r requirements.txt
 python options_backtest.py
 ```
 
-**Data:** The code expects a CSV with columns: `date, expiration, strike, option_type, bid, ask, delta, gamma, theta, vega, iv, open_interest`. You can export this from [DoltHub](https://www.dolthub.com/repositories/post-no-preference/options) (free) or [ThetaData](https://thetadata.net). See [Tutorial #2](https://youtu.be/U2JHLNY8i5A) for the full data setup walkthrough.
+**Data:** Save your options chain as `options-backtesting/data/spy_options_sample.csv` (or change the path at the bottom of `options_backtest.py`). Required columns: `date, expiration, strike, option_type, bid, ask, delta` (`option_type` is `put` or `call`; `gamma, theta, vega, iv, open_interest` are optional). You can export this from [DoltHub](https://www.dolthub.com/repositories/post-no-preference/options) (free) or [ThetaData](https://thetadata.net); rename the columns to match if your source uses different names. See [Tutorial #2](https://youtu.be/U2JHLNY8i5A) for the full data setup walkthrough.
 
-**Key finding from 60+ backtests:** SPY iron condor, 10 delta, 30 DTE, 50% profit target, no stop loss = **+$18,186 over 5 years, 77% win rate, 1.8 profit factor.**
+**Add an `underlying_price` column** (the stock/ETF close on each date). Trades held to expiration are then settled at their real intrinsic value, so a spread that finishes in the money books its loss. Without it, the script settles at the last quoted price and prints a warning.
+
+**Tests:** `python -m pytest test_options_backtest.py -q` (needs `pytest`) runs the code on a small synthetic chain, including trades that expire in the money.
+
+> **Fix (Nov 2026):** the first version assumed every trade held to expiration expired worthless and kept the full credit, so with no stop loss it could never record a loss. It now settles at intrinsic value. If you downloaded the code before this fix, re-download it and re-run your backtests.
+
+**Key finding from 60+ backtests on the channel:** SPY iron condor, 10 delta, 30 DTE, 50% profit target, no stop loss = **+$18,186 over 5 years, 77% win rate, 1.8 profit factor.** That result comes from the channel's full 5-year SPY dataset; your numbers will depend on the data you load.
 
 ---
 

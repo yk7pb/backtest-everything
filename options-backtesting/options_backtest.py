@@ -19,6 +19,9 @@ def load_options_data(filepath):
 
     Expected columns: date, expiration, strike, option_type, bid, ask,
                       delta, gamma, theta, vega, iv, open_interest
+    Optional column:  underlying_price (stock/ETF close on that date).
+                      Strongly recommended: trades held to expiration are then
+                      settled at intrinsic value instead of the last quote.
     """
     df = pd.read_csv(filepath, parse_dates=["date", "expiration"])
     df["mid"] = (df["bid"] + df["ask"]) / 2
@@ -37,6 +40,8 @@ def find_strike_by_delta(chain, option_type, target_delta):
     target_delta : float — e.g. 0.10 for 10 delta (always positive)
     """
     subset = chain[chain["option_type"] == option_type].copy()
+    if subset.empty:
+        return None
     subset["delta_abs"] = subset["delta"].abs()
     subset["delta_diff"] = (subset["delta_abs"] - target_delta).abs()
     return subset.loc[subset["delta_diff"].idxmin()]
@@ -91,6 +96,9 @@ def backtest_iron_condor(data, target_delta=0.10, target_dte=30,
         # find short strikes by delta
         short_put = find_strike_by_delta(exp_chain, "put", target_delta)
         short_call = find_strike_by_delta(exp_chain, "call", target_delta)
+        if short_put is None or short_call is None:
+            i += trade_interval
+            continue
 
         # long strikes = short strike +/- spread width
         long_put_strike = short_put["strike"] - spread_width
@@ -169,6 +177,9 @@ def backtest_credit_spread(data, side="put", target_delta=0.10,
         exp_chain = day_chain[day_chain["expiration"] == expiration]
 
         short_strike_row = find_strike_by_delta(exp_chain, side, target_delta)
+        if short_strike_row is None:  # no quotes for this side today
+            i += trade_interval
+            continue
         short_strike = short_strike_row["strike"]
 
         if side == "put":
@@ -222,19 +233,49 @@ def backtest_credit_spread(data, side="put", target_delta=0.10,
 
 # ── DAILY P&L TRACKING ───────────────────────────────────────────────────────
 
+def underlying_at(data, day):
+    """Underlying close on the last date on or before `day` (None if unknown)."""
+    if "underlying_price" not in data.columns:
+        return None
+    rows = data[(data["date"] <= day) & data["underlying_price"].notna()]
+    if rows.empty:
+        return None
+    last_date = rows["date"].max()
+    return float(rows[rows["date"] == last_date]["underlying_price"].iloc[0])
+
+
+def spread_value_at_expiry(price, short_put_strike, long_put_strike,
+                           short_call_strike, long_call_strike):
+    """Cost to close the position at expiration = intrinsic value of the legs."""
+    cost = 0.0
+    if short_put_strike is not None:
+        cost += (max(short_put_strike - price, 0.0)
+                 - max(long_put_strike - price, 0.0))
+    if short_call_strike is not None:
+        cost += (max(price - short_call_strike, 0.0)
+                 - max(price - long_call_strike, 0.0))
+    return cost
+
+
 def track_trade(data, entry_date, expiration,
                 short_put_strike, long_put_strike,
                 short_call_strike, long_call_strike,
                 credit, profit_target, stop_loss):
     """Track a trade day-by-day from entry to exit.
 
-    Checks profit target and stop loss each day.
-    Returns dict with pnl, exit_reason, days_held.
+    Checks profit target and stop loss each day. A trade still open at
+    expiration is settled at intrinsic value from the underlying price
+    (or, without an underlying_price column, at the last quoted mid).
+    Returns dict with pnl, exit, exit_date, days_held, missing_quote_days.
+    pnl is NaN when the trade can't be closed (data ends before expiration).
     """
     trade_dates = sorted(data[
         (data["date"] >= entry_date) &
         (data["date"] <= expiration)
     ]["date"].unique())
+
+    last_close_cost = None
+    missing_quote_days = 0
 
     for day in trade_dates[1:]:  # skip entry day
         day_chain = data[
@@ -242,11 +283,8 @@ def track_trade(data, entry_date, expiration,
             (data["expiration"] == expiration)
         ]
 
-        if len(day_chain) == 0:
-            continue
-
-        # current cost to close
-        close_cost = 0
+        # current cost to close (None = a leg has no quote today)
+        close_cost = 0.0
 
         if short_put_strike is not None:
             sp = day_chain[(day_chain["strike"] == short_put_strike) &
@@ -254,34 +292,64 @@ def track_trade(data, entry_date, expiration,
             lp = day_chain[(day_chain["strike"] == long_put_strike) &
                            (day_chain["option_type"] == "put")]
             if sp.empty or lp.empty:
-                continue
-            close_cost += sp.iloc[0]["mid"] - lp.iloc[0]["mid"]
+                close_cost = None
+            else:
+                close_cost += sp.iloc[0]["mid"] - lp.iloc[0]["mid"]
 
-        if short_call_strike is not None:
+        if close_cost is not None and short_call_strike is not None:
             sc = day_chain[(day_chain["strike"] == short_call_strike) &
                            (day_chain["option_type"] == "call")]
             lc = day_chain[(day_chain["strike"] == long_call_strike) &
                            (day_chain["option_type"] == "call")]
             if sc.empty or lc.empty:
-                continue
-            close_cost += sc.iloc[0]["mid"] - lc.iloc[0]["mid"]
+                close_cost = None
+            else:
+                close_cost += sc.iloc[0]["mid"] - lc.iloc[0]["mid"]
 
+        if close_cost is None:
+            missing_quote_days += 1
+            continue
+
+        last_close_cost = close_cost
         pnl = (credit - close_cost) * 100  # per contract
+        days_held = (day - entry_date).days
 
         # profit target
         if profit_target and close_cost <= credit * (1 - profit_target):
-            days_held = (day - entry_date).days
-            return {"pnl": pnl, "exit": "profit_target", "days_held": days_held}
+            return {"pnl": pnl, "exit": "profit_target", "exit_date": day,
+                    "days_held": days_held,
+                    "missing_quote_days": missing_quote_days}
 
         # stop loss
         if stop_loss and close_cost >= credit * (1 + stop_loss):
-            days_held = (day - entry_date).days
-            return {"pnl": pnl, "exit": "stop_loss", "days_held": days_held}
+            return {"pnl": pnl, "exit": "stop_loss", "exit_date": day,
+                    "days_held": days_held,
+                    "missing_quote_days": missing_quote_days}
 
-    # held to expiration
+    # data ends before expiration: the trade is still open, don't guess
+    if data["date"].max() < expiration:
+        return {"pnl": np.nan, "exit": "open", "exit_date": pd.NaT,
+                "days_held": np.nan, "missing_quote_days": missing_quote_days}
+
     days_held = (expiration - entry_date).days
-    final_pnl = credit * 100  # simplified: assume OTM expiration
-    return {"pnl": final_pnl, "exit": "expiration", "days_held": days_held}
+
+    # held to expiration: settle at intrinsic value (can be a max loss)
+    price = underlying_at(data, expiration)
+    if price is not None:
+        close_cost = spread_value_at_expiry(
+            price, short_put_strike, long_put_strike,
+            short_call_strike, long_call_strike)
+        exit_reason = "expiration"
+    elif last_close_cost is not None:
+        close_cost = last_close_cost  # no underlying: use the last quote
+        exit_reason = "expiration_last_quote"
+    else:
+        return {"pnl": np.nan, "exit": "no_quotes", "exit_date": pd.NaT,
+                "days_held": np.nan, "missing_quote_days": missing_quote_days}
+
+    final_pnl = (credit - close_cost) * 100
+    return {"pnl": final_pnl, "exit": exit_reason, "exit_date": expiration,
+            "days_held": days_held, "missing_quote_days": missing_quote_days}
 
 
 # ── METRICS ──────────────────────────────────────────────────────────────────
@@ -292,7 +360,8 @@ def calculate_metrics(trades_df):
     Returns dict with total_pnl, win_rate, profit_factor, avg_winner,
     avg_loser, max_drawdown, expected_value, total_trades.
     """
-    pnl = trades_df["pnl"]
+    closed = trades_df.dropna(subset=["pnl"]).sort_values("exit_date")
+    pnl = closed["pnl"].reset_index(drop=True)
     winners = pnl[pnl > 0]
     losers = pnl[pnl < 0]
 
@@ -308,11 +377,11 @@ def calculate_metrics(trades_df):
     expected_value = (win_rate * avg_winner +
                       (1 - win_rate) * avg_loser)
 
-    # max drawdown
+    # max drawdown, in the order trades were closed
     cumulative = pnl.cumsum()
     running_max = cumulative.cummax()
     drawdown = cumulative - running_max
-    max_drawdown = drawdown.min()
+    max_drawdown = drawdown.min() if total_trades > 0 else 0
 
     return {
         "total_pnl": pnl.sum(),
@@ -323,7 +392,10 @@ def calculate_metrics(trades_df):
         "profit_factor": profit_factor,
         "expected_value": expected_value,
         "max_drawdown": max_drawdown,
-        "avg_days_held": trades_df["days_held"].mean(),
+        "avg_days_held": closed["days_held"].mean(),
+        "open_trades": len(trades_df) - total_trades,
+        "missing_quote_days": int(trades_df["missing_quote_days"].sum()),
+        "exits": closed["exit"].value_counts().to_dict(),
     }
 
 
@@ -341,6 +413,13 @@ def print_metrics(metrics):
     print(f"  Expected Value:  ${metrics['expected_value']:,.0f}")
     print(f"  Max Drawdown:    ${metrics['max_drawdown']:,.0f}")
     print(f"  Avg Days Held:   {metrics['avg_days_held']:.1f}")
+    print(f"  Exits:           {metrics['exits']}")
+    if metrics["open_trades"]:
+        print(f"  Not counted:     {metrics['open_trades']} trades still open "
+              f"or never quoted")
+    if metrics["missing_quote_days"]:
+        print(f"  Missing quotes:  {metrics['missing_quote_days']} trade-days "
+              f"skipped (a leg had no quote)")
     print(f"{'='*50}\n")
 
 
@@ -349,6 +428,10 @@ def print_metrics(metrics):
 if __name__ == "__main__":
     # load data
     data = load_options_data("data/spy_options_sample.csv")
+    if "underlying_price" not in data.columns:
+        print("WARNING: no underlying_price column. Trades held to expiration "
+              "are settled at their last quoted price, which can understate "
+              "losses. Add the underlying close for accurate results.")
     print(f"Loaded {len(data):,} rows | "
           f"{data['date'].nunique()} trading days | "
           f"{data['date'].min().date()} to {data['date'].max().date()}")
