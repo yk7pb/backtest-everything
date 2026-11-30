@@ -33,6 +33,48 @@ Small differences from the code typed in the video:
 
 **Tests:** `python -m pytest test_backtest.py -q` (needs `pytest`).
 
+### Tutorial #2 — 5 Data Sources for Backtesting
+**Video:** [5 Free Data Sources for Backtesting](https://youtu.be/U2JHLNY8i5A)
+
+One function per source, so you can pull prices, macro data and options chains the same way.
+
+| Source | Function | Use it for | Cost |
+|---|---|---|---|
+| yfinance | `get_yfinance("SPY")` | Daily stock/ETF prices | Free, no key |
+| Alpha Vantage | `get_alpha_vantage("IBM")` | Stocks, forex, crypto | Free key, 25 calls/day |
+| FRED | `get_fred("VIXCLS")` | VIX, rates, inflation, yield curve | Free key |
+| DoltHub | `get_dolthub_options(folder, "SPY", start, end)` | End-of-day options chains | Free, install `dolt` |
+| ThetaData | `get_thetadata_option_eod(...)` | Intraday and EOD options | Paid, Theta Terminal |
+
+```
+data-sources/
+├── data_sources.py         # one function per source + VIX filter
+├── test_data_sources.py    # Tests with sample responses (no internet, no keys)
+└── requirements.txt        # pandas, yfinance, requests, fredapi
+```
+
+**Quick start:**
+```bash
+cd data-sources
+pip install -r requirements.txt
+python data_sources.py
+```
+
+**API keys go in environment variables**, not in the code (and never in a file you commit):
+```bash
+# Windows PowerShell:  $env:FRED_API_KEY = "your_key"
+# Mac/Linux:           export FRED_API_KEY=your_key
+```
+Use `ALPHAVANTAGE_API_KEY` for Alpha Vantage. With `FRED_API_KEY` set, the demo also tags each SPY day as low, medium or high VIX, using the previous day's close.
+
+**Options data for Tutorial #4:** `get_dolthub_options()` returns the chain with the column names `options_backtest.py` expects. Save it with `df.to_csv("../options-backtesting/data/spy_options_sample.csv", index=False)`. The DoltHub column names live in `DOLT_COLUMNS` at the top of the file, so if the dataset changes, that's the one place to fix. DoltHub has no underlying price column; add one from yfinance (`underlying_price`) so trades held to expiration settle correctly.
+
+**Survivorship bias:** `survivorship_warning(today, members_on_start_date)` lists which of today's tickers weren't in the index when your backtest starts. Those are the stocks that got added because they went up.
+
+Notes: in FRED the VIX series is `VIXCLS`. ThetaData has both a v2 and a newer v3 API; this uses v2, so check their docs if the URL stops working.
+
+**Tests:** `python -m pytest test_data_sources.py -q` (needs `pytest`).
+
 ### Tutorial #3 — RSI-2 on 500 Stocks
 **Video:** [How I Backtested RSI-2 on 500 Stocks (Full Python Code)](https://youtu.be/JI1LkCam8Ho)
 
