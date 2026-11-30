@@ -4,6 +4,38 @@ Starter code from the [Backtest Everything](https://www.youtube.com/@BacktestEve
 
 ## Videos with Code
 
+### Tutorial #3 — RSI-2 on 500 Stocks
+**Video:** [How I Backtested RSI-2 on 500 Stocks (Full Python Code)](https://youtu.be/JI1LkCam8Ho)
+
+Buy when RSI(2) closes below 10, sell when it closes above 90, long only. Test one stock or scan every S&P 500 stock with free yfinance data. Reports total return vs buy & hold, trades, win rate, profit factor, time in market and max drawdown.
+
+```
+rsi2-backtesting/
+├── rsi2_backtest.py         # RSI-2 calculation, backtest, S&P 500 scan
+├── test_rsi2_backtest.py    # Tests on made-up prices (no internet needed)
+└── requirements.txt         # pandas, numpy, yfinance, requests, lxml
+```
+
+**Quick start:**
+```bash
+cd rsi2-backtesting
+pip install -r requirements.txt
+python rsi2_backtest.py SPY AAPL   # just these tickers
+python rsi2_backtest.py            # SPY, then all ~500 S&P stocks (5-10 min)
+```
+
+The full scan saves `rsi2_results.csv`. Change `START`, `END`, `BUY_BELOW` and `SELL_ABOVE` at the top of the file, or call `calculate_rsi(close, period=3)` to test RSI-3.
+
+Things to know before you trust the numbers:
+- **Next-day trading:** signals use the close, so each trade starts on the next bar. No look-ahead.
+- **Survivorship bias:** the scan uses *today's* S&P 500 list from Wikipedia. Stocks that were dropped from the index are missing, which makes the results look better than they were. Use the members as of your start date for a clean test.
+- **Costs:** none by default. Pass `cost=0.0005` to `run_rsi_strategy` for 0.05% per entry and exit.
+- Your results depend on the dates and the ticker list, so they won't match the video exactly.
+
+**Tests:** `python -m pytest test_rsi2_backtest.py -q` (needs `pytest`).
+
+**"possibly delisted; no price data found" for SPY?** That's almost always yfinance, not the ticker. Run `pip install -U yfinance`. If it still fails with an SSL certificate error, antivirus HTTPS scanning (for example Avast's web shield) is usually blocking it.
+
 ### Tutorial #4 — Options Backtesting in Python
 **Video:** [How to Backtest Options in Python (Iron Condors, Credit Spreads — Full Code)](https://youtu.be/SoNuHVa7wL4)
 
@@ -43,7 +75,7 @@ python options_backtest.py
 |---|-------|---------------|
 | 1 | [How to Backtest ANY Strategy in Python](https://youtu.be/GH6OCMLfUJI) | Python setup, yfinance, SMA crossover from scratch |
 | 2 | [5 Free Data Sources for Backtesting](https://youtu.be/U2JHLNY8i5A) | yfinance, DoltHub, ThetaData, FRED, Tiingo |
-| 3 | RSI-2 on 500 Stocks (Full Code) | Multi-stock backtesting, RSI-2 strategy |
+| 3 | [RSI-2 on 500 Stocks (Full Code)](https://youtu.be/JI1LkCam8Ho) | Multi-stock backtesting, RSI-2 strategy |
 | 4 | [Options Backtesting in Python](https://youtu.be/SoNuHVa7wL4) | Iron condors, credit spreads, delta selection |
 
 ---
