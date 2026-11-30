@@ -4,6 +4,35 @@ Starter code from the [Backtest Everything](https://www.youtube.com/@BacktestEve
 
 ## Videos with Code
 
+### Tutorial #1 — Your First Backtest
+**Video:** [How to Backtest ANY Trading Strategy in Python](https://youtu.be/GH6OCMLfUJI)
+
+A 50/200-day moving average crossover (golden cross / death cross) on 5 years of SPY, compared with buy & hold. Then swap in your own averages, or a whole new strategy, by changing one function.
+
+```
+first-backtest/
+├── backtest.py          # data -> indicator -> signal -> returns
+├── test_backtest.py     # Tests on made-up prices (no internet needed)
+└── requirements.txt     # pandas, yfinance
+```
+
+**Quick start:**
+```bash
+cd first-backtest
+pip install -r requirements.txt
+python backtest.py
+```
+
+It prints the 50/200 crossover, the 10/30, 20/50 and 5/20 versions from the video's challenge, and RSI-2 as an example of a different strategy. To test your own idea, write a function that returns 1 on days you want to be in the market and 0 otherwise, then call `backtest(data, your_function)`.
+
+Small differences from the code typed in the video:
+- **Returns are compounded** (`cumprod`) instead of added up. Adding daily returns is a shortcut that gets less accurate the longer the test runs.
+- **Win rate is per trade**, not per day. A strategy can be up on most days and still lose on most trades.
+- **Newer yfinance** returns two header rows; `get_data()` handles that.
+- The 200-day average needs 200 days of data, so the crossover sits in cash for most of 2019 while buy & hold is invested.
+
+**Tests:** `python -m pytest test_backtest.py -q` (needs `pytest`).
+
 ### Tutorial #3 — RSI-2 on 500 Stocks
 **Video:** [How I Backtested RSI-2 on 500 Stocks (Full Python Code)](https://youtu.be/JI1LkCam8Ho)
 
