@@ -138,6 +138,43 @@ python options_backtest.py
 
 **Key finding from 60+ backtests on the channel:** SPY iron condor, 10 delta, 30 DTE, 50% profit target, no stop loss = **+$18,186 over 5 years, 77% win rate, 1.8 profit factor.** That result comes from the channel's full 5-year SPY dataset; your numbers will depend on the data you load.
 
+### Tutorial #5 — Build a Stock Scanner
+**Video:** [How to Build a Stock Scanner in Python (Find Trades Automatically)](https://youtu.be/Qya1Jbuc2Pk)
+
+A backtest looks back over years; a scanner looks at today. This one checks every S&P 500 stock for an RSI(2) buy signal (RSI below 10) and lists them strongest first, with trend, volume, sector and how many days in a row each stock has been oversold.
+
+```
+stock-scanner/
+├── scanner.py         # RSI-2 scan + MACD, volume spike, golden cross checks
+├── test_scanner.py    # Tests on made-up prices (no internet needed)
+└── requirements.txt   # pandas, numpy, yfinance, requests, lxml
+```
+
+**Quick start:**
+```bash
+cd stock-scanner
+pip install -r requirements.txt
+python scanner.py AAPL MSFT NVDA       # just these tickers
+python scanner.py                      # the whole S&P 500 (about 5 minutes)
+python scanner.py --check golden       # other scans: macd, volume, golden
+```
+
+Results print as a table and save to `signals_rsi2_<date>.csv`, so you can track signals over time.
+
+**Columns:** `RSI`, `DaysOversold` (days in a row below 10), `Trend` (`UP` if the price is above its 50-day average), `AvgVolume` (20-day), `Sector`, and `Strength`, a 0-100 score: up to 50 for how low RSI is, up to 30 for days oversold, and 20 for an uptrend.
+
+**Your own scan:** write a function that takes one stock's data and returns a dict (the stock passes) or `None` (it doesn't), then call `scan(tickers, your_check)`. `check_macd_cross`, `check_volume_spike` and `check_golden_cross` are examples.
+
+Small differences from the code in the video:
+- It downloads **1 year** of data, not 30 days. RSI-2 only needs a few days, but the 50-day trend needs 50 and the golden cross needs 200.
+- MACD and golden cross only fire on the **day of the cross**, not every day the line stays above.
+- Run it **after the close or before the open**. During market hours, today's bar is still moving.
+- **Email alerts:** `send_alert(results)` uses Python's built-in `smtplib`. Put the settings in environment variables (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_TO`), never in the code. With Gmail, use an app password.
+
+A signal is not a trade. Backtest it first with [Tutorial #3](#tutorial-3--rsi-2-on-500-stocks).
+
+**Tests:** `python -m pytest test_scanner.py -q` (needs `pytest`).
+
 ---
 
 ## Full Tutorial Series
@@ -148,6 +185,7 @@ python options_backtest.py
 | 2 | [5 Free Data Sources for Backtesting](https://youtu.be/U2JHLNY8i5A) | yfinance, DoltHub, ThetaData, FRED, Tiingo |
 | 3 | [RSI-2 on 500 Stocks (Full Code)](https://youtu.be/JI1LkCam8Ho) | Multi-stock backtesting, RSI-2 strategy |
 | 4 | [Options Backtesting in Python](https://youtu.be/SoNuHVa7wL4) | Iron condors, credit spreads, delta selection |
+| 5 | [Build a Stock Scanner in Python](https://youtu.be/Qya1Jbuc2Pk) | Daily RSI-2 scan of the S&P 500, custom scans |
 
 ---
 
