@@ -175,6 +175,44 @@ A signal is not a trade. Backtest it first with [Tutorial #3](#tutorial-3--rsi-2
 
 **Tests:** `python -m pytest test_scanner.py -q` (needs `pytest`).
 
+### Tutorial #6 — Filters That Actually Work
+**Video:** [Most Trading Filters Make It WORSE — Which Ones Actually Work? (Backtested)](https://youtu.be/Z6i1natV5T4)
+
+Takes the RSI-2 strategy from Tutorial #3 on SPY and tests 20 filters against the unfiltered baseline: VIX level, trend (price above the 200- or 50-day average), volume spikes, and day of week. One table shows trades, win rate, return, profit factor and max drawdown for each, with a verdict.
+
+```
+strategy-filters/
+├── filters.py         # RSI-2 backtest + VIX, trend, volume, day filters
+├── test_filters.py    # Tests on made-up prices (no internet needed)
+└── requirements.txt   # pandas, numpy, yfinance, fredapi
+```
+
+**Quick start:**
+```bash
+cd strategy-filters
+pip install -r requirements.txt
+python filters.py
+```
+
+VIX comes from Yahoo Finance (`^VIX`), so no key is needed. If `FRED_API_KEY` is set, it uses FRED's `VIXCLS` instead (see Tutorial #2).
+
+**How the filters work:** a filter only decides whether you may **enter**. Exits are never filtered: once you're in a trade, you sell on the normal RSI-2 exit. (Dropping rows from the data, as `data[data['vix'] <= high]` does in the video, would also delete the exit days and the returns between them.) Each filter is a True/False series, so you can combine them with `&`:
+
+```python
+allow = vix_filter(vix, data.index, low=15) & trend_filter(data["Close"], 200)
+print(backtest(data, allow))
+```
+
+**Verdicts:** a filter with fewer than 20 trades is marked `TOO FEW TRADES`, whatever its numbers. `BETTER` means a higher return *and* a higher profit factor than the baseline. `FEWER, BETTER TRADES` means a higher profit factor but a lower return (the trend filter's typical result).
+
+**Watch out for luck:** test 20 filters and one or two will beat the baseline by chance. So the script runs everything twice: on 2019-2023 (the video's period) and again on 2014-2018, which the results haven't seen. At the end it lists the filters that beat the baseline's profit factor in **both** periods. A filter that only wins in one period was probably luck. For example, "Tue-Thu only" nearly doubles the return in 2019-2023, then does worse than no filter in 2014-2018. Change `RETEST_START` and `RETEST_END` (or the ticker) to re-test on other data.
+
+**The random-day control:** any filter that skips most days can raise the profit factor a lot, because when a dip starts on a skipped day you only get in if RSI is still below 10 on an allowed day, so you tend to buy deeper dips. To separate that from a real effect, the script also runs 100 filters that allow a *random* 1 day in 5. On SPY, the random days score about the same as "Monday only", "Tuesday only" and "Wednesday only" (median profit factor 2.36 vs 1.54 baseline in 2019-2023, 1.68 vs 1.27 in 2014-2018). So the weekday doesn't matter; trading less often does. Use the same control for any filter that throws away most of your signals.
+
+Your numbers depend on the dates and data, so they won't match the video exactly.
+
+**Tests:** `python -m pytest test_filters.py -q` (needs `pytest`).
+
 ---
 
 ## Full Tutorial Series
@@ -186,6 +224,7 @@ A signal is not a trade. Backtest it first with [Tutorial #3](#tutorial-3--rsi-2
 | 3 | [RSI-2 on 500 Stocks (Full Code)](https://youtu.be/JI1LkCam8Ho) | Multi-stock backtesting, RSI-2 strategy |
 | 4 | [Options Backtesting in Python](https://youtu.be/SoNuHVa7wL4) | Iron condors, credit spreads, delta selection |
 | 5 | [Build a Stock Scanner in Python](https://youtu.be/Qya1Jbuc2Pk) | Daily RSI-2 scan of the S&P 500, custom scans |
+| 6 | [Filters That Actually Work](https://youtu.be/Z6i1natV5T4) | VIX, trend, volume and day-of-week filters vs a baseline |
 
 ---
 
