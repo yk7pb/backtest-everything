@@ -246,6 +246,56 @@ Your numbers depend on the dates and data, so they won't match the video exactly
 
 **Tests:** `python -m pytest test_macd_backtest.py -q` (needs `pytest`).
 
+### Tutorial #8 — Bollinger Bands on 500 Stocks
+**Video:** [I Backtested Bollinger Bands on 500 Stocks — BB vs RSI-2 vs MACD](https://youtu.be/IOjGvrjQ7rs)
+
+Backtests three Bollinger Band strategies (20-day average, 2 standard deviations) on SPY and every S&P 500 stock:
+
+- **Mean reversion:** buy when the close drops below the lower band, sell when it gets back above the middle band.
+- **Breakout:** buy when the close breaks above the upper band, sell when it falls below the middle band.
+- **Squeeze:** the breakout, but only when the bands were unusually narrow (band width in its bottom 20% of the last 6 months) within the last 5 days.
+
+RSI-2 (Tutorial #3) and MACD 12/26/9 (Tutorial #7) run on the same stocks and dates, so all of them are compared side by side. There's also **RSI-2 with a band-width filter**: it only takes RSI-2 buys when the bands are wider than their 1-year median, using Bollinger Bands as a volatility filter instead of a signal.
+
+```
+bollinger-bands/
+├── bollinger_backtest.py       # bands, squeeze, 3 BB strategies, RSI-2, MACD, 500-stock scan
+├── test_bollinger_backtest.py  # Tests on made-up prices (no internet needed)
+└── requirements.txt            # pandas, numpy, yfinance, requests, lxml
+```
+
+**Quick start:**
+```bash
+cd bollinger-bands
+pip install -r requirements.txt
+python bollinger_backtest.py              # SPY, then the S&P 500
+python bollinger_backtest.py SPY TSLA KO  # just these tickers
+```
+
+For each stock and strategy you get return, trades, win rate, profit factor and max drawdown. The 500-stock run saves `bollinger_results.csv` and prints, for each strategy, how many stocks it made money on, the average return, the median profit factor and how many stocks had fewer than 20 trades (too few to trust).
+
+**What a 2019-2023 run of this code shows** (495 stocks with data):
+
+| Strategy | Stocks profitable | Average return | Median PF | Stocks with under 20 trades |
+|---|---|---|---|---|
+| MACD 12/26/9 | 84% | +64.0% | 1.47 | 1% |
+| RSI-2 | 81% | +64.6% | 1.33 | 0% |
+| BB mean reversion | 69% | +18.8% | 1.46 | 33% |
+| RSI-2 + band-width filter | 66% | +20.7% | 1.31 | 1% |
+| BB breakout | 63% | +26.9% | 1.18 | 14% |
+| BB squeeze | 56% | +11.7% | 1.15 | 100% |
+
+Two results differ from the video. The breakout made money on most stocks here, mostly the high-momentum names (CVNA, TSLA, AMD). The band-width filter *hurt* RSI-2: on SPY it cut the trades from 121 to 47 and the profit factor from 1.54 to 0.86. All three Bollinger strategies still trailed RSI-2 and MACD, and the squeeze never reached 20 trades on any stock.
+
+**Notes:**
+- Signals use the close, so each trade starts the next day.
+- The squeeze and the filter only compare band width with its own past, so there's no look-ahead. The squeeze needs about 145 days of history before it can fire.
+- The S&P 500 list is today's, so stocks that were dropped from the index (often the losers) are missing. That flatters the results.
+
+Your numbers depend on the dates and data, so they won't match the video exactly.
+
+**Tests:** `python -m pytest test_bollinger_backtest.py -q` (needs `pytest`).
+
 ---
 
 ## Full Tutorial Series
@@ -259,6 +309,7 @@ Your numbers depend on the dates and data, so they won't match the video exactly
 | 5 | [Build a Stock Scanner in Python](https://youtu.be/Qya1Jbuc2Pk) | Daily RSI-2 scan of the S&P 500, custom scans |
 | 6 | [Filters That Actually Work](https://youtu.be/Z6i1natV5T4) | VIX, trend, volume and day-of-week filters vs a baseline |
 | 7 | [MACD on 500 Stocks](https://youtu.be/iglbEZGQfso) | MACD crossover vs RSI-2, fair parameter optimization |
+| 8 | [Bollinger Bands on 500 Stocks](https://youtu.be/IOjGvrjQ7rs) | Mean reversion, breakout and squeeze vs RSI-2 and MACD; BB as a filter |
 
 ---
 
