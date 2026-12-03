@@ -296,6 +296,57 @@ Your numbers depend on the dates and data, so they won't match the video exactly
 
 **Tests:** `python -m pytest test_bollinger_backtest.py -q` (needs `pytest`).
 
+### Tutorial #9 — Combine Strategies Into One Portfolio
+**Video:** [How to Combine Multiple Strategies Into One Portfolio (Python Backtesting)](https://youtu.be/5vdefzO9wEU)
+
+Puts Tutorials #3, #7 and #8 together. Each S&P 500 stock is classified, given the strategy that suits its type, and then all of them run as one equal-weight portfolio:
+
+| Class | Rule (ADX = 14-day, averaged over 6 months) | Strategy |
+|---|---|---|
+| Mean reverting | ADX under 25 **and** negative day-to-day return autocorrelation | RSI-2 |
+| Trending | ADX over 25 **and** positive autocorrelation | MACD 12/26/9 |
+| Neutral | anything else | Bollinger Band mean reversion |
+
+The stocks are classified on **2017-2018** and backtested on **2019-2023**. If you classify on the same years you backtest, the classifier already knows which stocks trended, and the results look better than anything you could have traded. Stocks without two years of history before 2019 are skipped.
+
+```
+combine-strategies/
+├── combine_strategies.py       # ADX, classifier, 3 strategies, portfolio, comparison
+├── test_combine_strategies.py  # Tests on made-up prices (no internet needed)
+└── requirements.txt            # pandas, numpy, yfinance, requests, lxml
+```
+
+**Quick start:**
+```bash
+cd combine-strategies
+pip install -r requirements.txt
+python combine_strategies.py              # the S&P 500
+python combine_strategies.py SPY TSLA KO  # classify and test just these
+```
+
+The 500-stock run saves `combined_results.csv` (class, ADX, autocorrelation and every strategy's return for each stock) and prints how many stocks landed in each class. It then compares the combined portfolio with running RSI-2, MACD or Bollinger Bands on every stock, and with buy & hold. Each approach gets the share of stocks profitable, average return per stock, portfolio return and portfolio max drawdown.
+
+**What a run of this code shows** (468 stocks: classified on 2017-2018, traded 2019-2023; 162 mean reverting, 90 trending, 216 neutral):
+
+| Approach | Stocks profitable | Avg return per stock | Portfolio return | Portfolio max DD |
+|---|---|---|---|---|
+| MACD on every stock | 86% | +65.4% | +65.4% | -13.2% |
+| RSI-2 on every stock | 81% | +66.1% | +62.6% | -34.5% |
+| **Combined (classified)** | 75% | +42.0% | +43.6% | -28.0% |
+| BB mean reversion on every stock | 70% | +18.6% | +21.7% | -30.0% |
+| Buy & hold | 94% | +125.3% | +139.8% | -38.2% |
+
+When the classification only uses earlier data, the combined portfolio did **not** beat the single strategies. The labels didn't carry forward: RSI-2 actually did better on the stocks labeled "trending" (+79% on average) than on the ones labeled "mean reverting" (+57%). And the largest bucket, neutral, got the weakest strategy (Bollinger Bands). The idea is still worth testing, but a classifier has to prove it predicts *future* behavior before it earns a place in your portfolio.
+
+**Notes:**
+- The portfolio is equal weight across all stocks, rebalanced daily. A stock's slot sits in cash while its strategy is out of the market, which is why portfolio returns look smaller than per-stock returns.
+- Signals use the close, so each trade starts the next day. A trade still open at the end isn't counted.
+- The S&P 500 list is today's, so stocks that were dropped from the index (often the losers) are missing. That flatters the results.
+
+Your numbers depend on the dates and data, so they won't match the video exactly.
+
+**Tests:** `python -m pytest test_combine_strategies.py -q` (needs `pytest`).
+
 ---
 
 ## Full Tutorial Series
@@ -310,6 +361,7 @@ Your numbers depend on the dates and data, so they won't match the video exactly
 | 6 | [Filters That Actually Work](https://youtu.be/Z6i1natV5T4) | VIX, trend, volume and day-of-week filters vs a baseline |
 | 7 | [MACD on 500 Stocks](https://youtu.be/iglbEZGQfso) | MACD crossover vs RSI-2, fair parameter optimization |
 | 8 | [Bollinger Bands on 500 Stocks](https://youtu.be/IOjGvrjQ7rs) | Mean reversion, breakout and squeeze vs RSI-2 and MACD; BB as a filter |
+| 9 | [Combine Strategies Into One Portfolio](https://youtu.be/5vdefzO9wEU) | Classify stocks with ADX and autocorrelation, assign strategies, portfolio backtest |
 
 ---
 
