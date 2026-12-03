@@ -213,6 +213,39 @@ Your numbers depend on the dates and data, so they won't match the video exactly
 
 **Tests:** `python -m pytest test_filters.py -q` (needs `pytest`).
 
+### Tutorial #7 — MACD on 500 Stocks
+**Video:** [I Backtested MACD on 500 Stocks — The Results Will Surprise You](https://youtu.be/iglbEZGQfso)
+
+Backtests the classic MACD crossover (12/26/9): buy when the MACD line crosses above the signal line, sell when it crosses below. It runs on SPY, then on every S&P 500 stock, with RSI-2 from Tutorial #3 run on the same stocks and dates for comparison.
+
+```
+macd-backtesting/
+├── macd_backtest.py       # MACD, crossovers, backtest, optimizer, 500-stock scan
+├── test_macd_backtest.py  # Tests on made-up prices (no internet needed)
+└── requirements.txt       # pandas, numpy, yfinance, requests, lxml
+```
+
+**Quick start:**
+```bash
+cd macd-backtesting
+pip install -r requirements.txt
+python macd_backtest.py              # SPY, optimize on SPY, then the S&P 500
+python macd_backtest.py SPY TSLA KO  # just these tickers
+```
+
+For each stock you get return, trades, win rate, average win and loss, profit factor and max drawdown, for both MACD and RSI-2. The 500-stock run saves `macd_results.csv` and prints how many stocks each strategy made money on, and the top 5 stocks for each.
+
+**Optimization, done fairly:** the script tests the 64 settings from the video (fast 8/10/12/15, slow 20/26/30/35, signal 5/7/9/12) on SPY **only**, then runs the winner on the other stocks next to 12/26/9. If the SPY winner barely beats the default on stocks it wasn't tuned on, the optimization was curve fitting. In a 2019-2023 run, the SPY winner (8/26/5) returned +66% on SPY against +53% for 12/26/9, but across the other stocks it did slightly *worse* than the default (82% profitable vs 84%).
+
+**Notes:**
+- Signals use the close, so each trade starts the next day.
+- Crossovers in the first `slow + signal` days are ignored while the averages settle.
+- The S&P 500 list is today's, so stocks that were dropped from the index (often the losers) are missing. That flatters the results.
+
+Your numbers depend on the dates and data, so they won't match the video exactly.
+
+**Tests:** `python -m pytest test_macd_backtest.py -q` (needs `pytest`).
+
 ---
 
 ## Full Tutorial Series
@@ -225,6 +258,7 @@ Your numbers depend on the dates and data, so they won't match the video exactly
 | 4 | [Options Backtesting in Python](https://youtu.be/SoNuHVa7wL4) | Iron condors, credit spreads, delta selection |
 | 5 | [Build a Stock Scanner in Python](https://youtu.be/Qya1Jbuc2Pk) | Daily RSI-2 scan of the S&P 500, custom scans |
 | 6 | [Filters That Actually Work](https://youtu.be/Z6i1natV5T4) | VIX, trend, volume and day-of-week filters vs a baseline |
+| 7 | [MACD on 500 Stocks](https://youtu.be/iglbEZGQfso) | MACD crossover vs RSI-2, fair parameter optimization |
 
 ---
 
